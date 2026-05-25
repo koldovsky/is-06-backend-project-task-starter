@@ -1,5 +1,9 @@
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
+import {
+  getBetterAuthBaseUrl,
+  resolveBetterAuthTrustedOrigins,
+} from "@/lib/auth-url";
 import { db } from "./db";
 import { env } from "./env";
 
@@ -15,7 +19,8 @@ export const auth = betterAuth({
     updateAge: 60 * 60 * 24, // refresh once per day
   },
   secret: env.BETTER_AUTH_SECRET,
-  baseURL: env.BETTER_AUTH_URL,
+  baseURL: getBetterAuthBaseUrl(),
+  trustedOrigins: resolveBetterAuthTrustedOrigins,
 });
 
 export type AuthSession = Awaited<ReturnType<typeof auth.api.getSession>>;

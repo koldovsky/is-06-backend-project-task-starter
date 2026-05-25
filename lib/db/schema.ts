@@ -1,8 +1,14 @@
+import { sql } from "drizzle-orm";
 import {
   boolean,
+  check,
+  date,
+  index,
+  integer,
   pgTable,
   text,
   timestamp,
+  uniqueIndex,
 } from "drizzle-orm/pg-core";
 
 // =============================================================================
@@ -66,20 +72,51 @@ export const verification = pgTable("verification", {
 export type User = typeof user.$inferSelect;
 
 // =============================================================================
-// Your domain tables — define these for the homework.
-// Example reference uses a `post` table with `authorId` FK to `user.id`.
-// Yours can be anything — `note`, `task`, `quote`, `book`, ... — as long as it
-// has owner-only mutations and at least one Zod-validated input field.
+// Domain — track_session (REST: /api/v1/track_sessions)
 // =============================================================================
 
-// export const post = pgTable("post", {
-//   id: text("id").primaryKey(),
-//   authorId: text("author_id")
-//     .notNull()
-//     .references(() => user.id, { onDelete: "cascade" }),
-//   title: text("title").notNull(),
-//   body: text("body").notNull(),
-//   published: boolean("published").notNull().default(false),
-//   createdAt: timestamp("created_at").notNull().defaultNow(),
-//   updatedAt: timestamp("updated_at").notNull().defaultNow(),
-// });
+export const trackSession = pgTable(
+  "track_session",
+  {
+    id: text("id").primaryKey(),
+    authorId: text("author_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    trackId: text("track_id").notNull(),
+    title: text("title").notNull(),
+    sessionDate: date("session_date").notNull(),
+    published: boolean("published").notNull().default(false),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (table) => [
+    index("track_session_author_id_idx").on(table.authorId),
+    index("track_session_published_idx").on(table.published),
+  ],
+);
+
+export const trackSessionLap = pgTable(
+  "track_session_lap",
+  {
+    id: text("id").primaryKey(),
+    sessionId: text("session_id")
+      .notNull()
+      .references(() => trackSession.id, { onDelete: "cascade" }),
+    lapNumber: integer("lap_number").notNull(),
+    lapTime: text("lap_time").notNull(),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (table) => [
+    index("track_session_lap_session_id_idx").on(table.sessionId),
+    uniqueIndex("track_session_lap_session_lap_number_uidx").on(
+      table.sessionId,
+      table.lapNumber,
+    ),
+    check("track_session_lap_number_positive", sql`${table.lapNumber} >= 1`),
+  ],
+);
+
+export type TrackSession = typeof trackSession.$inferSelect;
+export type NewTrackSession = typeof trackSession.$inferInsert;
+export type TrackSessionLap = typeof trackSessionLap.$inferSelect;
