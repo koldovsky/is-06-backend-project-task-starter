@@ -11,7 +11,10 @@ export const updateTaskSchema = createTaskSchema.partial();
 export const listTasksQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(20),
   offset: z.coerce.number().int().min(0).default(0),
-  completedOnly: z.coerce.boolean().default(false),
+  completedOnly: z.preprocess(
+    (val) => (val === "true" ? true : val === "false" ? false : val),
+    z.boolean().default(false)
+  ),
 });
 
 export type CreateTaskInput = z.infer<typeof createTaskSchema>;

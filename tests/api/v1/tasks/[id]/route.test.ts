@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { unauthorized } from "@/lib/errors";
+import { forbidden, unauthorized } from "@/lib/errors";
 
 const {
   mockRequireSession,
@@ -50,7 +50,7 @@ vi.mock("@/lib/db", () => ({
   },
 }));
 
-import { DELETE, PATCH } from "@/app/api/v1/tasks/[id]/route";
+import { DELETE, GET, PATCH } from "@/app/api/v1/tasks/[id]/route";
 
 const existingTask = {
   id: "task_1",
@@ -157,5 +157,46 @@ describe("DELETE /api/v1/tasks/:id", () => {
 
     const res = await DELETE(req, { params: Promise.resolve({ id: "task_1" }) });
     expect(res.status).toBe(401);
+  });
+
+  it("returns 403 for non-admin user", async () => {
+    mockRequireRole.mockRejectedValue(forbidden());
+
+    const req = new Request("http://localhost/api/v1/tasks/task_1", {
+      method: "DELETE",
+    });
+
+    const res = await DELETE(req, { params: Promise.resolve({ id: "task_1" }) });
+    expect(res.status).toBe(403);
+    const body = await res.json();
+    expect(body.error).toBe("Forbidden");
+  });
+});
+
+describe("GET /api/v1/tasks/:id", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockSelectLimit.mockResolvedValue([existingTask]);
+  });
+
+  it("returns 200 with task on happy path", async () => {
+    const req = new Request("http://localhost/api/v1/tasks/task_1");
+
+    const res = await GET(req, { params: Promise.resolve({ id: "task_1" }) });
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.id).toBe("task_1");
+    expect(body.title).toBe("Buy groceries");
+  });
+
+  it("returns 404 when task does not exist", async () => {
+    mockSelectLimit.mockResolvedValue([]);
+
+    const req = new Request("http://localhost/api/v1/tasks/unknown");
+
+    const res = await GET(req, { params: Promise.resolve({ id: "unknown" }) });
+    expect(res.status).toBe(404);
+    const body = await res.json();
+    expect(body.error).toBe("Task not found");
   });
 });

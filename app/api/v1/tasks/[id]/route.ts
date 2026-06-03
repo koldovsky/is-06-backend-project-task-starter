@@ -14,10 +14,16 @@ import { updateTaskSchema } from "@/lib/validation/tasks";
 type Params = { params: Promise<{ id: string }> };
 
 export async function GET(_req: Request, { params }: Params) {
-  const { id } = await params;
-  const [found] = await db.select().from(task).where(eq(task.id, id)).limit(1);
-  if (!found) return notFound("Task");
-  return Response.json(found);
+  try {
+    const { id } = await params;
+    const [found] = await db.select().from(task).where(eq(task.id, id)).limit(1);
+    if (!found) return notFound("Task");
+    return Response.json(found);
+  } catch (error) {
+    if (isResponse(error)) return error;
+    console.error("[GET /api/v1/tasks/:id] unexpected error", error);
+    return serverError();
+  }
 }
 
 export async function PATCH(req: Request, { params }: Params) {
