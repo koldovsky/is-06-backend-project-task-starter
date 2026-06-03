@@ -72,14 +72,16 @@ export type User = typeof user.$inferSelect;
 // has owner-only mutations and at least one Zod-validated input field.
 // =============================================================================
 
-// export const post = pgTable("post", {
-//   id: text("id").primaryKey(),
-//   authorId: text("author_id")
-//     .notNull()
-//     .references(() => user.id, { onDelete: "cascade" }),
-//   title: text("title").notNull(),
-//   body: text("body").notNull(),
-//   published: boolean("published").notNull().default(false),
-//   createdAt: timestamp("created_at").notNull().defaultNow(),
-//   updatedAt: timestamp("updated_at").notNull().defaultNow(),
-// });
+export const task = pgTable("task", {
+  id: text("id").primaryKey(),
+  authorId: text("author_id")
+    .notNull()
+    .references(() => user.id, { onDelete: "cascade" }),
+  title: text("title").notNull(),
+  description: text("description"),
+  completed: boolean("completed").notNull().default(false),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+export type Task = typeof task.$inferSelect;

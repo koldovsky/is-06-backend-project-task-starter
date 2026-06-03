@@ -1,4 +1,4 @@
-# Architecture — `<your-project-name>`
+# Architecture — Tasks API
 
 > **Fill this in before writing any code.** This is the contract every route handler obeys.
 
@@ -9,11 +9,11 @@
 ```
 HTTP request
     ↓
-Route handler  (app/api/v1/<resource>/...)
+Route handler  (app/api/v1/tasks/...)
     ↓ 1. requireSession / requireRole          ← lib/rbac.ts
-    ↓ 2. Zod safeParse(body / query)           ← lib/validation/<resource>.ts
+    ↓ 2. Zod safeParse(body / query)           ← lib/validation/tasks.ts
     ↓ 3. db.select / insert / update / delete  ← lib/db
-    ↓ 4. NextResponse.json(...)  OR  return typed error from lib/errors.ts
+    ↓ 4. Response.json(...)  OR  return typed error from lib/errors.ts
 HTTP response
 ```
 
@@ -23,15 +23,15 @@ HTTP response
 
 ## Data model
 
-> TODO — list your tables. For each table: column name, type, nullability, index/FK.
-
-| Table          | Column         | Type        | Notes                               |
-| -------------- | -------------- | ----------- | ----------------------------------- |
-| `<resource>`   | `id`           | `text` PK   | nanoid generated server-side        |
-| `<resource>`   | `authorId`     | `text` FK   | → `user.id`, `onDelete: 'cascade'`  |
-| `<resource>`   | `<your-field>` | `text`      | not null, max length enforced by Zod |
-| `<resource>`   | `createdAt`    | `timestamp` | default `now()`                     |
-| `<resource>`   | `updatedAt`    | `timestamp` | bumped on every update              |
+| Table   | Column        | Type        | Notes                               |
+| ------- | ------------- | ----------- | ----------------------------------- |
+| `task`  | `id`          | `text` PK   | nanoid generated server-side        |
+| `task`  | `authorId`    | `text` FK   | → `user.id`, `onDelete: 'cascade'`  |
+| `task`  | `title`       | `text`      | not null, max 200 enforced by Zod   |
+| `task`  | `description` | `text`      | nullable, max 5_000 enforced by Zod |
+| `task`  | `completed`   | `boolean`   | not null, default `false`           |
+| `task`  | `createdAt`   | `timestamp` | default `now()`                     |
+| `task`  | `updatedAt`   | `timestamp` | bumped on every update              |
 
 The Better Auth tables (`user`, `session`, `account`, `verification`) are managed by Better Auth's Drizzle adapter — **do not rename them**. Add a column if you need to (e.g. extending `user.role`); do not wrap them in a parent table.
 
@@ -51,30 +51,28 @@ The Better Auth tables (`user`, `session`, `account`, `verification`) are manage
 
 ## Authorization (RBAC + row-level)
 
-| Action                                 | Rule                                            |
-| -------------------------------------- | ----------------------------------------------- |
-| `POST /api/v1/<resource>`              | any authenticated session                       |
-| `GET  /api/v1/<resource>`              | optional (filter by `authorId` if anonymous)    |
-| `GET  /api/v1/<resource>/:id`          | optional                                        |
-| `PATCH /api/v1/<resource>/:id`         | session + `isOwner(session, row.authorId)`      |
-| `DELETE /api/v1/<resource>/:id`        | session + `requireRole(req, 'admin')`           |
-
-> TODO — adjust this table if your domain has different rules. **Never** loosen owner-only or admin-only rules without writing tests that prove the new rule.
+| Action                        | Rule                                       |
+| ----------------------------- | ------------------------------------------ |
+| `POST /api/v1/tasks`          | any authenticated session                  |
+| `GET  /api/v1/tasks`          | public (optional `completedOnly` filter)   |
+| `GET  /api/v1/tasks/:id`      | public                                     |
+| `PATCH /api/v1/tasks/:id`     | session + `isOwner(session, row.authorId)` |
+| `DELETE /api/v1/tasks/:id`    | session + `requireRole(req, 'admin')`      |
 
 ---
 
 ## Validation
 
-All Zod schemas live in `lib/validation/<resource>.ts`. Each route handler imports and `safeParse`s before doing any DB work.
+All Zod schemas live in `lib/validation/tasks.ts`. Each route handler imports and `safeParse`s before doing any DB work.
 
 ```ts
-const parsed = createNoteSchema.safeParse(await req.json());
+const parsed = createTaskSchema.safeParse(await req.json());
 if (!parsed.success) {
-  return badRequest({ errors: parsed.error.flatten().fieldErrors });
+  return badRequest(parsed.error.format());
 }
 ```
 
-The reference repo wires the same pattern for `createPostSchema`, `updatePostSchema`, and `listPostsQuerySchema`.
+Schemas: `createTaskSchema`, `updateTaskSchema`, `listTasksQuerySchema`.
 
 ---
 
@@ -84,11 +82,11 @@ The reference repo wires the same pattern for `createPostSchema`, `updatePostSch
 | ----------------- | ------ | ------------------------------------------- |
 | `unauthorized()`  | 401    | no session, or session expired              |
 | `forbidden()`     | 403    | session present but not allowed (RBAC, owner) |
-| `notFound()`      | 404    | row not found, or wrong tenant              |
+| `notFound()`      | 404    | row not found                               |
 | `badRequest(d?)`  | 400    | Zod failure, or invalid query param         |
-| `internalError()` | 500    | unhandled exception (last resort)           |
+| `serverError()`   | 500    | unhandled exception (last resort)           |
 
-Wrap each handler in:
+Wrap each mutating handler in:
 
 ```ts
 export async function POST(req: Request) {
@@ -96,8 +94,8 @@ export async function POST(req: Request) {
     // ... auth → validate → db → respond
   } catch (e) {
     if (e instanceof Response) return e;
-    console.error("[v1/<resource>] POST failed", e);
-    return internalError();
+    console.error("[v1/tasks] POST failed", e);
+    return serverError();
   }
 }
 ```
@@ -131,6 +129,7 @@ See `docs/ENV.md` for the full variable surface.
 ## Testing
 
 - **Unit** — `tests/lib/*.test.ts`. No network, no DB. The `tests/setup.ts` file stubs env vars so importing modules doesn't crash.
+- **Route** — `tests/api/**/*.test.ts`. Mock `@/lib/db` and `@/lib/rbac` for handler-level coverage.
 - **Integration** (bonus) — `tests/integration/*.test.ts`, gated by `INTEGRATION=1`. Uses a real Neon branch. Each test starts a transaction and rolls back.
 - **Required coverage** — see `README.md` → "What you must deliver".
 
@@ -140,16 +139,14 @@ See `docs/ENV.md` for the full variable surface.
 
 - `.github/workflows/ci.yml` runs `lint`, `typecheck`, `test`, `build` in parallel on every push and PR.
 - Stub env vars for the `build` job are provided in the workflow file — these are placeholders, not secrets. Real secrets live in Vercel project settings.
-- `.coderabbit.yaml` runs the backend pre-merge checks on every PR. CodeRabbit comments in Ukrainian (`tone_instructions`).
-- Vercel auto-deploys every push: preview for branches, production for `main`.
 
 ---
 
 ## What the AI is allowed to touch
 
-✅ `app/api/v1/<your-resource>/...` — route handlers.
+✅ `app/api/v1/tasks/...` — route handlers.
 ✅ `lib/db/schema.ts` — add your domain table(s).
-✅ `lib/validation/<your-resource>.ts` — your Zod schemas.
+✅ `lib/validation/tasks.ts` — your Zod schemas.
 ✅ `tests/lib/**`, `tests/api/**` — tests.
 ✅ `docs/prd.md`, `docs/ARCHITECTURE.md` — keep them in sync with code.
 
