@@ -10,11 +10,11 @@ const ENDPOINTS: readonly Endpoint[] = [
   { method: "POST", path: "/api/auth/sign-up/email", auth: "public", status: "ready" },
   { method: "POST", path: "/api/auth/sign-in/email", auth: "public", status: "ready" },
   { method: "POST", path: "/api/auth/sign-out", auth: "session", status: "ready" },
-  { method: "GET", path: "/api/v1/<your-resource>", auth: "optional", status: "todo" },
-  { method: "POST", path: "/api/v1/<your-resource>", auth: "session", status: "todo" },
-  { method: "GET", path: "/api/v1/<your-resource>/:id", auth: "optional", status: "todo" },
-  { method: "PATCH", path: "/api/v1/<your-resource>/:id", auth: "session + owner", status: "todo" },
-  { method: "DELETE", path: "/api/v1/<your-resource>/:id", auth: "session + admin", status: "todo" },
+  { method: "GET", path: "/api/v1/tasks", auth: "optional", status: "ready" },
+  { method: "POST", path: "/api/v1/tasks", auth: "session", status: "ready" },
+  { method: "GET", path: "/api/v1/tasks/:id", auth: "optional", status: "ready" },
+  { method: "PATCH", path: "/api/v1/tasks/:id", auth: "session + owner", status: "ready" },
+  { method: "DELETE", path: "/api/v1/tasks/:id", auth: "session + admin", status: "ready" },
 ];
 
 export default function Home() {
