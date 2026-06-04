@@ -1,6 +1,6 @@
-# Architecture — `<your-project-name>`
+# Architecture — `notes-api`
 
-> **Fill this in before writing any code.** This is the contract every route handler obeys.
+> This is the contract every route handler obeys.
 
 ---
 
@@ -23,15 +23,19 @@ HTTP response
 
 ## Data model
 
-> TODO — list your tables. For each table: column name, type, nullability, index/FK.
+One domain table, `note`, defined in `lib/db/schema.ts`.
 
-| Table          | Column         | Type        | Notes                               |
-| -------------- | -------------- | ----------- | ----------------------------------- |
-| `<resource>`   | `id`           | `text` PK   | nanoid generated server-side        |
-| `<resource>`   | `authorId`     | `text` FK   | → `user.id`, `onDelete: 'cascade'`  |
-| `<resource>`   | `<your-field>` | `text`      | not null, max length enforced by Zod |
-| `<resource>`   | `createdAt`    | `timestamp` | default `now()`                     |
-| `<resource>`   | `updatedAt`    | `timestamp` | bumped on every update              |
+| Table  | Column       | Type                  | Notes                                          |
+| ------ | ------------ | --------------------- | ---------------------------------------------- |
+| `note` | `id`         | `text` PK             | nanoid generated server-side                   |
+| `note` | `authorId`   | `text` FK (NOT NULL)  | → `user.id`, `onDelete: 'cascade'`. From session. |
+| `note` | `title`      | `text` NOT NULL       | 1–200 chars enforced by Zod                    |
+| `note` | `body`       | `text` NOT NULL       | 1–50 000 chars enforced by Zod                 |
+| `note` | `pinned`     | `boolean` NOT NULL    | default `false`                                |
+| `note` | `createdAt`  | `timestamp` NOT NULL  | default `now()`                                |
+| `note` | `updatedAt`  | `timestamp` NOT NULL  | bumped on every update                         |
+
+Migration: `drizzle/0000_*.sql` (generated via `npm run db:generate`).
 
 The Better Auth tables (`user`, `session`, `account`, `verification`) are managed by Better Auth's Drizzle adapter — **do not rename them**. Add a column if you need to (e.g. extending `user.role`); do not wrap them in a parent table.
 
@@ -51,13 +55,13 @@ The Better Auth tables (`user`, `session`, `account`, `verification`) are manage
 
 ## Authorization (RBAC + row-level)
 
-| Action                                 | Rule                                            |
-| -------------------------------------- | ----------------------------------------------- |
-| `POST /api/v1/<resource>`              | any authenticated session                       |
-| `GET  /api/v1/<resource>`              | optional (filter by `authorId` if anonymous)    |
-| `GET  /api/v1/<resource>/:id`          | optional                                        |
-| `PATCH /api/v1/<resource>/:id`         | session + `isOwner(session, row.authorId)`      |
-| `DELETE /api/v1/<resource>/:id`        | session + `requireRole(req, 'admin')`           |
+| Action                       | Rule                                                        |
+| ---------------------------- | ----------------------------------------------------------- |
+| `POST /api/v1/notes`         | any authenticated session (`requireSession`)                |
+| `GET  /api/v1/notes`         | optional; scoped to `session.user.id`, empty list if anonymous |
+| `GET  /api/v1/notes/:id`     | optional; `404` unless `row.authorId === session.user.id`   |
+| `PATCH /api/v1/notes/:id`    | session + `isOwner(session, row.authorId)` else `403`        |
+| `DELETE /api/v1/notes/:id`   | session + `requireRole(req, 'admin')`                       |
 
 > TODO — adjust this table if your domain has different rules. **Never** loosen owner-only or admin-only rules without writing tests that prove the new rule.
 
@@ -65,7 +69,7 @@ The Better Auth tables (`user`, `session`, `account`, `verification`) are manage
 
 ## Validation
 
-All Zod schemas live in `lib/validation/<resource>.ts`. Each route handler imports and `safeParse`s before doing any DB work.
+All Zod schemas live in `lib/validation/note.ts`. Each route handler imports and `safeParse`s before doing any DB work.
 
 ```ts
 const parsed = createNoteSchema.safeParse(await req.json());
@@ -74,7 +78,7 @@ if (!parsed.success) {
 }
 ```
 
-The reference repo wires the same pattern for `createPostSchema`, `updatePostSchema`, and `listPostsQuerySchema`.
+This project wires `createNoteSchema`, `updateNoteSchema`, and `listNotesQuerySchema` in `lib/validation/note.ts`.
 
 ---
 
@@ -147,9 +151,9 @@ See `docs/ENV.md` for the full variable surface.
 
 ## What the AI is allowed to touch
 
-✅ `app/api/v1/<your-resource>/...` — route handlers.
+✅ `app/api/v1/notes/...` — route handlers.
 ✅ `lib/db/schema.ts` — add your domain table(s).
-✅ `lib/validation/<your-resource>.ts` — your Zod schemas.
+✅ `lib/validation/note.ts` — your Zod schemas.
 ✅ `tests/lib/**`, `tests/api/**` — tests.
 ✅ `docs/prd.md`, `docs/ARCHITECTURE.md` — keep them in sync with code.
 
